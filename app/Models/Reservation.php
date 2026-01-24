@@ -10,10 +10,13 @@ class Reservation extends Model
 
     protected $fillable = [
         'user_name',
+        'whatsapp',
+        'company',
         'purpose',
         'start_time',
         'end_time',
         'room',
+        'lab_type',
         'status',
         'google_event_id',
     ];

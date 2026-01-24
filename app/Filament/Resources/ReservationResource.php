@@ -26,6 +26,18 @@ class ReservationResource extends Resource
                 Forms\Components\TextInput::make('user_name')
                     ->required()
                     ->maxLength(255),
+                Forms\Components\TextInput::make('whatsapp')
+                    ->required()
+                    ->maxLength(20),
+                Forms\Components\TextInput::make('company')
+                    ->maxLength(255),
+                Forms\Components\Select::make('lab_type')
+                    ->options([
+                        'SSI' => 'SSI',
+                        'MSI' => 'MSI',
+                    ])
+                    ->default('MSI')
+                    ->required(),
                 Forms\Components\Textarea::make('purpose')
                     ->required()
                     ->columnSpanFull(),
@@ -54,6 +66,17 @@ class ReservationResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('user_name')
                     ->searchable(),
+                Tables\Columns\TextColumn::make('whatsapp')
+                    ->searchable(),
+                Tables\Columns\TextColumn::make('company')
+                    ->searchable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('lab_type')
+                    ->badge()
+                    ->color(fn(string $state): string => match ($state) {
+                        'SSI' => 'info',
+                        'MSI' => 'purple',
+                    }),
                 Tables\Columns\TextColumn::make('start_time')
                     ->dateTime()
                     ->sortable(),

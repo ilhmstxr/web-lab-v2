@@ -16,7 +16,7 @@
             <p class="text-gray-600 mt-2">Silakan isi form di bawah untuk melakukan peminjaman lab.</p>
         </header>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div class="space-y-8">
             <div id="reservation-form">
                 <!-- React Component: ReservationForm -->
             </div>

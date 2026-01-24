@@ -23,10 +23,13 @@ class StoreReservationRequest extends FormRequest
     {
         return [
             'user_name' => 'required|string|max:255',
+            'whatsapp' => 'required|string|max:20',
+            'company' => 'nullable|string|max:255',
             'purpose' => 'required|string',
             'start_time' => 'required|date',
             'end_time' => 'required|date|after:start_time',
             'room' => 'nullable|string',
+            'lab_type' => 'required|in:SSI,MSI',
         ];
     }
 }
