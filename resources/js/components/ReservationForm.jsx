@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 
 export default function ReservationForm({ onSuccess }) {
@@ -7,75 +7,114 @@ export default function ReservationForm({ onSuccess }) {
         whatsapp: '',
         company: '',
         purpose: '',
-        start_time: '',
-        end_time: '',
         room: 'Main Lab',
         lab_type: 'MSI',
-        // Helper fields for UI (not sent directly if we construct date-time manually)
         rental_day: '',
-        rental_session: '',
         rental_date: '',
+        start_session: '',
+        end_session: '',
     });
     const [message, setMessage] = useState(null);
 
-    const handleChange = (e) => {
-        setFormData({
-            ...formData,
-            [e.target.name]: e.target.value
-        });
+    // Helper to get today's date + 1 day in YYYY-MM-DD
+    const getMinDate = () => {
+        const tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        return tomorrow.toISOString().split('T')[0];
     };
 
-    const handleSessionChange = (e) => {
-        const session = e.target.value;
-        let startTime = '';
-        let endTime = '';
+    const handleChange = (e) => {
+        const { name, value } = e.target;
         
-        // Logic to set start/end time based on session (Simplified example)
-        // You might want to combine rental_date + session time
-        if (formData.rental_date) {
-            const date = formData.rental_date;
-            if (session === 'Sesi 1 (07.00-08.00)') {
-                startTime = `${date}T07:00`;
-                endTime = `${date}T08:00`;
-            } else if (session === 'Sesi 2 (08.00-09.00)') {
-                startTime = `${date}T08:00`;
-                endTime = `${date}T09:00`;
+        if (name === 'rental_date') {
+            const date = new Date(value);
+            const day = date.getDay();
+            if (day === 0 || day === 6) {
+                alert('Peminjaman tidak bisa dilakukan pada hari Sabtu atau Minggu.');
+                return;
             }
-             // Add more sessions as needed
+            
+            // Auto-fill day name
+            const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+            setFormData(prev => ({
+                ...prev,
+                rental_date: value,
+                rental_day: days[day]
+            }));
+            return;
         }
 
         setFormData({
             ...formData,
-            rental_session: session,
-            start_time: startTime,
-            end_time: endTime
+            [name]: value
         });
+    };
+
+    const validateForm = () => {
+        if (!formData.start_session || !formData.end_session) return true;
+        if (parseInt(formData.end_session) < parseInt(formData.start_session)) {
+            setMessage({ type: 'error', text: 'Sesi selesai tidak boleh sebelum sesi mulai.' });
+            return false;
+        }
+        return true;
     };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        setMessage(null);
+
+        if (!validateForm()) return;
+
+        // Calculate ISO datetime for API
+        // Session 1 = 07:00, Session 2 = 08:00, etc.
+        // Start time is based on start_session start hour (+6 to convert 1->7)
+        // End time is based on end_session end hour (start hour + 1)
+        
+        const startHour = parseInt(formData.start_session) + 6; // Session 1 -> 7
+        const endHour = parseInt(formData.end_session) + 6 + 1; // Session 1 -> 8
+
+        const formatTime = (h) => h.toString().padStart(2, '0') + ':00:00';
+        
+        const payload = {
+            ...formData,
+            start_time: `${formData.rental_date}T${formatTime(startHour)}`,
+            end_time: `${formData.rental_date}T${formatTime(endHour)}`,
+        };
+
         try {
-            await axios.post('/api/reservations', formData);
+            await axios.post('/api/reservations', payload);
             setMessage({ type: 'success', text: 'Reservasi berhasil dikirim! Menunggu persetujuan admin.' });
             setFormData({
                 user_name: '',
                 whatsapp: '',
                 company: '',
                 purpose: '',
-                start_time: '',
-                end_time: '',
                 room: 'Main Lab',
                 lab_type: 'MSI',
                 rental_day: '',
-                rental_session: '',
                 rental_date: '',
+                start_session: '',
+                end_session: '',
             });
             if (onSuccess) onSuccess();
         } catch (error) {
-            setMessage({ type: 'error', text: 'Gagal mengirim reservasi. Periksa kembali input Anda.' });
             console.error(error);
+            const errorMsg = error.response?.data?.message || 'Gagal mengirim reservasi. Periksa kembali input Anda.';
+            setMessage({ type: 'error', text: errorMsg });
         }
     };
+
+    const sessions = [
+        { id: 1, label: 'Sesi 1 (07.00 - 08.00)' },
+        { id: 2, label: 'Sesi 2 (08.00 - 09.00)' },
+        { id: 3, label: 'Sesi 3 (09.00 - 10.00)' },
+        { id: 4, label: 'Sesi 4 (10.00 - 11.00)' },
+        { id: 5, label: 'Sesi 5 (11.00 - 12.00)' },
+        { id: 6, label: 'Sesi 6 (12.00 - 13.00)' },
+        { id: 7, label: 'Sesi 7 (13.00 - 14.00)' },
+        { id: 8, label: 'Sesi 8 (14.00 - 15.00)' },
+        { id: 9, label: 'Sesi 9 (15.00 - 16.00)' },
+    ];
 
     return (
         <div className="bg-white rounded shadow p-6 grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -88,8 +127,8 @@ export default function ReservationForm({ onSuccess }) {
                         {formData.lab_type} Lab Fakultas Ilmu Komputer UPN "Veteran" Jawa Timur menyediakan layanan sewa lab dengan fasilitas lengkap dan modern.
                     </p>
                 </div>
-
-                <div>
+                {/* ... (Static info remains same) ... */}
+                 <div>
                     <h3 className="font-semibold text-gray-800 mb-2">Fasilitas Lab yang Tersedia :</h3>
                     <ul className="text-sm text-gray-600 list-disc list-inside space-y-1">
                         <li>35 unit komputer dengan spesifikasi terkini</li>
@@ -98,25 +137,6 @@ export default function ReservationForm({ onSuccess }) {
                         <li>Printer + Scanner untuk kebutuhan dokumentasi</li>
                         <li>LCD projector & TV layar besar untuk presentasi</li>
                         <li>Koneksi internet stabil</li>
-                    </ul>
-                </div>
-
-                <div>
-                    <h3 className="font-semibold text-gray-800 mb-2">Ruang Laboratorium Ideal Untuk :</h3>
-                    <ul className="text-sm text-gray-600 list-disc list-inside space-y-1">
-                        <li>Seminar & pelatihan digital</li>
-                        <li>Sertifikasi BNSP & workshop profesional</li>
-                        <li>Ujian berbasis komputer (CBT)</li>
-                        <li>Kolaborasi riset & kegiatan akademik</li>
-                    </ul>
-                </div>
-
-                <div>
-                    <h3 className="font-semibold text-gray-800 mb-2">Kenapa Memilih {formData.lab_type} Lab?</h3>
-                    <ul className="text-sm text-gray-600 list-disc list-inside space-y-1">
-                        <li>Lokasi strategis di tengah kampus Fasilkom</li>
-                        <li>Fasilitas lengkap dan siap pakai</li>
-                        <li>Didukung tim teknis yang profesional</li>
                     </ul>
                 </div>
             </div>
@@ -129,7 +149,7 @@ export default function ReservationForm({ onSuccess }) {
                     </div>
                 )}
                 <form onSubmit={handleSubmit} className="space-y-4">
-                    {/* Lab Type Toggle Example */}
+                    {/* Lab Type Toggle */}
                     <div className="flex space-x-4 mb-4">
                          <label className="flex items-center space-x-2">
                             <input 
@@ -176,33 +196,43 @@ export default function ReservationForm({ onSuccess }) {
                     </div>
 
                     <div>
+                        <label className="block text-sm font-medium text-gray-700">Tanggal Sewa LAB</label>
+                        <input 
+                            type="date" 
+                            name="rental_date" 
+                            value={formData.rental_date} 
+                            min={getMinDate()}
+                            onChange={handleChange} 
+                            required 
+                            className="mt-1 block w-full rounded-md border border-gray-300 shadow-sm p-2 focus:border-orange-500 focus:ring-orange-500 sm:text-sm" 
+                        />
+                    </div>
+                    
+                    <div>
                         <label className="block text-sm font-medium text-gray-700">Hari Sewa LAB</label>
-                        <select name="rental_day" value={formData.rental_day} onChange={handleChange} className="mt-1 block w-full rounded-md border border-gray-300 shadow-sm p-2 focus:border-orange-500 focus:ring-orange-500 sm:text-sm">
-                            <option value="">Pilih Hari</option>
-                            <option value="Senin">Senin</option>
-                            <option value="Selasa">Selasa</option>
-                            <option value="Rabu">Rabu</option>
-                            <option value="Kamis">Kamis</option>
-                            <option value="Jumat">Jumat</option>
+                         <input type="text" name="rental_day" value={formData.rental_day} readOnly className="mt-1 block w-full rounded-md border border-gray-100 bg-gray-50 shadow-sm p-2 text-gray-500 sm:text-sm" placeholder="Otomatis terisi dari tanggal" />
+                    </div>
+
+                    <div>
+                        <label className="block text-sm font-medium text-gray-700">Sesi Mulai (07.00 - 15.00)</label>
+                        <select name="start_session" value={formData.start_session} onChange={handleChange} required className="mt-1 block w-full rounded-md border border-gray-300 shadow-sm p-2 focus:border-orange-500 focus:ring-orange-500 sm:text-sm">
+                            <option value="">Pilih Sesi Mulai</option>
+                            {sessions.map(s => (
+                                <option key={s.id} value={s.id}>{s.label}</option>
+                            ))}
                         </select>
                     </div>
 
                     <div>
-                        <label className="block text-sm font-medium text-gray-700">Tanggal Sewa LAB</label>
-                        <input type="date" name="rental_date" value={formData.rental_date} onChange={(e) => {
-                            handleChange(e);
-                            // Trigger session update logic if needed
-                        }} required className="mt-1 block w-full rounded-md border border-gray-300 shadow-sm p-2 focus:border-orange-500 focus:ring-orange-500 sm:text-sm" />
-                    </div>
-
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700">Jam Mulai Sewa LAB (07.00 - 15.00)</label>
-                        <input type="datetime-local" name="start_time" value={formData.start_time} onChange={handleChange} required className="mt-1 block w-full rounded-md border border-gray-300 shadow-sm p-2 focus:border-orange-500 focus:ring-orange-500 sm:text-sm" />
-                    </div>
-
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700">Jam Berakhir Sewa LAB (08.00 - 16.00)</label>
-                         <input type="datetime-local" name="end_time" value={formData.end_time} onChange={handleChange} required className="mt-1 block w-full rounded-md border border-gray-300 shadow-sm p-2 focus:border-orange-500 focus:ring-orange-500 sm:text-sm" />
+                        <label className="block text-sm font-medium text-gray-700">Sesi Selesai (08.00 - 16.00)</label>
+                        <select name="end_session" value={formData.end_session} onChange={handleChange} required className="mt-1 block w-full rounded-md border border-gray-300 shadow-sm p-2 focus:border-orange-500 focus:ring-orange-500 sm:text-sm">
+                            <option value="">Pilih Sesi Selesai</option>
+                            {sessions.map(s => (
+                                <option key={s.id} value={s.id} disabled={formData.start_session && s.id < formData.start_session}>
+                                    {s.label}
+                                </option>
+                            ))}
+                        </select>
                     </div>
 
                     <button

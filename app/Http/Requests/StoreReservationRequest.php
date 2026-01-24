@@ -26,7 +26,17 @@ class StoreReservationRequest extends FormRequest
             'whatsapp' => 'required|string|max:20',
             'company' => 'nullable|string|max:255',
             'purpose' => 'required|string',
-            'start_time' => 'required|date',
+            'start_time' => [
+                'required',
+                'date',
+                'after:today',
+                function ($attribute, $value, $fail) {
+                    $date = \Carbon\Carbon::parse($value);
+                    if ($date->isWeekend()) {
+                        $fail('Peminjaman tidak bisa dilakukan pada hari Sabtu atau Minggu.');
+                    }
+                },
+            ],
             'end_time' => 'required|date|after:start_time',
             'room' => 'nullable|string',
             'lab_type' => 'required|in:SSI,MSI',

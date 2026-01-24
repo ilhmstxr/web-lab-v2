@@ -23,17 +23,20 @@ class ReservationService
             'status' => 'pending',
         ]);
 
-        // Placeholder untuk kirim ke Google Calendar
-        // Implementasi nyata akan ditambahkan nanti sesuai todo-strux
-        /*
-        $event = new Event;
-        $event->name = "Disewa oleh: " . $data->userName;
-        $event->startDateTime = Carbon::parse($data->startTime);
-        $event->endDateTime = Carbon::parse($data->endTime);
-        $event->save();
-        
-        $booking->update(['google_event_id' => $event->id]);
-        */
+        // Kirim ke Google Calendar
+        try {
+            $event = new Event;
+            $event->name = "Reservasi Lab {$data->labType}: {$data->purpose} ({$data->userName})";
+            $event->description = "Nama: {$data->userName}\nWhatsApp: {$data->whatsapp}\nInstansi: {$data->company}\nKeperluan: {$data->purpose}";
+            $event->startDateTime = \Carbon\Carbon::parse($data->startTime);
+            $event->endDateTime = \Carbon\Carbon::parse($data->endTime);
+            $event->save();
+
+            $booking->update(['google_event_id' => $event->id]);
+        } catch (\Exception $e) {
+            // Log error but don't fail the booking
+            \Illuminate\Support\Facades\Log::error('Google Calendar Sync Failed: ' . $e->getMessage());
+        }
 
         return $booking;
     }
